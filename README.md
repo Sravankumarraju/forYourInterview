@@ -1,8 +1,8 @@
-# Cluely-Clone: AI-Powered Interview Assistant
+# For Your Interview: AI-Powered Interview Assistant
 
 <div align="center">
 
-![Cluely Logo](favicon.png)
+![For Your Interview Logo](ForYourInterview.png)
 
 **A transparent overlay Electron application for real-time AI assistance during live interviews**
 
@@ -15,7 +15,7 @@
 
 ## 🎯 Overview
 
-Cluely-Clone is a sophisticated AI-powered interview assistant that provides real-time support during job interviews. The application creates a transparent, always-on-top overlay window that can capture audio questions and generate intelligent responses based on your resume using advanced AI models.
+For Your Interview is a sophisticated AI-powered interview assistant that provides real-time support during job interviews. The application creates a transparent, always-on-top overlay window that can capture audio questions and generate intelligent responses based on your resume using advanced AI models.
 
 ### ✨ Key Features
 
@@ -41,7 +41,7 @@ Cluely-Clone is a sophisticated AI-powered interview assistant that provides rea
 1. **Clone the repository**
    ```bash
    git clone <repository-url>
-   cd cluely-clone
+   cd forYourInterview
    ```
 
 2. **Install dependencies**
@@ -142,7 +142,7 @@ Cluely-Clone is a sophisticated AI-powered interview assistant that provides rea
 ## 📁 Project Structure
 
 ```
-cluely-clone/
+forYourInterview/
 ├── main.js              # Electron main process & window management
 ├── renderer.js          # Frontend logic & AI integrations
 ├── preload.js           # Secure IPC bridge
@@ -151,6 +151,7 @@ cluely-clone/
 ├── build.sh             # Cross-platform build script
 ├── TODO.md              # Development progress tracker
 ├── README.md            # This documentation
+├── ForYourInterview.png # Main application logo
 ├── icon.icns            # macOS application icon
 ├── icon.ico             # Windows application icon
 └── favicon.png          # Web favicon & logo
@@ -238,7 +239,7 @@ npm run build-linux   # Linux AppImage
 
 ### Getting Help
 
-1. Check the [Issues](https://github.com/your-username/cluely-clone/issues) page
+1. Check the [Issues](https://github.com/your-username/forYourInterview/issues) page
 2. Review the troubleshooting section above
 3. Create a new issue with detailed information
 
@@ -301,6 +302,6 @@ This tool is designed for educational and practice purposes. Users should ensure
 
 **Made with ❤️ for interview success**
 
-[Report Bug](https://github.com/your-username/cluely-clone/issues) • [Request Feature](https://github.com/your-username/cluely-clone/issues) • [Documentation](https://github.com/your-username/cluely-clone/wiki)
+[Report Bug](https://github.com/your-username/forYourInterview/issues) • [Request Feature](https://github.com/your-username/forYourInterview/issues) • [Documentation](https://github.com/your-username/forYourInterview/wiki)
 
 </div>
