@@ -1,0 +1,63 @@
+# Application Icon Placeholders for Cluely-Clone
+
+## Icon Requirements
+
+### Windows (icon.ico)
+- Format: ICO
+- Sizes: 16x16, 32x32, 48x48, 64x64, 128x128, 256x256
+- Color depth: 32-bit with alpha channel
+
+### macOS (icon.icns)
+- Format: ICNS
+- Sizes: 16x16, 32x32, 128x128, 256x256, 512x512, 1024x1024
+- Retina support: @2x variants
+
+### Linux (favicon.png)
+- Format: PNG
+- Size: 256x256 or 512x512
+- Transparent background
+
+## Icon Design Suggestions
+
+### Theme: AI-Powered Interview Assistant
+- Primary colors: Blue (#4096ff), White, with transparency
+- Design elements:
+  - Microphone icon (🎤) for voice recording
+  - Brain/AI symbol for intelligence
+  - Speech bubble for conversation
+  - Professional/modern aesthetic
+
+### Tools for Icon Creation
+1. **Online Tools:**
+   - Canva (free templates)
+   - Figma (design tool)
+   - IconGenerator.net
+   - Favicon.io
+
+2. **Desktop Software:**
+   - GIMP (free, with ICO plugin)
+   - Adobe Illustrator
+   - Sketch (macOS)
+   - Inkscape (free vector editor)
+
+3. **Icon Conversion:**
+   - CloudConvert.com
+   - ConvertICO.org
+   - Online-Convert.com
+
+## Temporary Solution
+For now, the application will use default Electron icons. To add custom icons:
+
+1. Create or download appropriate icon files
+2. Replace the placeholder references in package.json
+3. Place icon files in the root directory:
+   - icon.ico (Windows)
+   - icon.icns (macOS)  
+   - favicon.png (Linux/Web)
+
+## Icon Content Ideas
+- A stylized microphone with AI circuit patterns
+- Speech bubble with brain icon inside
+- Professional headset with digital elements
+- Minimalist "C" logo with tech accent
+- Interview/conversation symbol with AI glow effect
