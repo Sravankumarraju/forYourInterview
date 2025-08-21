@@ -66,7 +66,63 @@ document.addEventListener('DOMContentLoaded', () => {
     checkUserAuthentication();
     loadSavedConfig();
     checkMicrophonePermission();
+    setupWindowResizeHandling();
 });
+
+// Window resize handling
+function setupWindowResizeHandling() {
+    // Handle window resize events
+    window.addEventListener('resize', handleWindowResize);
+    
+    // Initial layout calculation
+    handleWindowResize();
+}
+
+function handleWindowResize() {
+    // Ensure minimum dimensions are respected
+    const minWidth = 400;
+    const minHeight = 500;
+    
+    // Get current window dimensions
+    const windowWidth = window.innerWidth;
+    const windowHeight = window.innerHeight;
+    
+    // Adjust layout based on window size
+    if (windowWidth < 600) {
+        // Compact mode for smaller windows
+        document.body.classList.add('compact-mode');
+    } else {
+        document.body.classList.remove('compact-mode');
+    }
+    
+    // Adjust questions/answers container layout for very small heights
+    const questionsAnswersContainer = document.querySelector('.questions-answers-container');
+    if (questionsAnswersContainer && windowHeight < 600) {
+        questionsAnswersContainer.style.flexDirection = 'row';
+        questionsAnswersContainer.style.gap = '8px';
+    } else if (questionsAnswersContainer) {
+        questionsAnswersContainer.style.flexDirection = 'column';
+        questionsAnswersContainer.style.gap = '12px';
+    }
+    
+    // Recalculate resizable areas if needed
+    recalculateResizableAreas();
+}
+
+function recalculateResizableAreas() {
+    // Ensure resizable areas don't exceed window bounds
+    const questionsSection = document.getElementById('questionsSection');
+    const answersSection = document.getElementById('answersSection');
+    
+    if (questionsSection && answersSection) {
+        const containerHeight = window.innerHeight - 200; // Account for other UI elements
+        const maxSectionHeight = Math.max(150, containerHeight / 2);
+        
+        // Reset any inline styles that might conflict
+        questionsSection.style.maxHeight = `${maxSectionHeight}px`;
+        answersSection.style.maxHeight = `${maxSectionHeight}px`;
+    }
+}
 
 // Event listeners setup
 function initializeEventListeners() {
@@ -148,7 +204,7 @@ async function handleGoogleLogin() {
         elements.googleLoginBtn.disabled = true;
         elements.googleLoginBtn.innerHTML = `
             <div class="loading"></div>
-            Signing in...
+            Opening browser...
         `;
         
         const result = await window.electronAPI.googleLogin();
@@ -156,14 +212,29 @@ async function handleGoogleLogin() {
         if (result.success && result.user) {
             showMainApp(result.user);
             showMessage('Successfully signed in with Google!', 'success');
+        } else if (result.error && result.error.includes('cancelled')) {
+            showMessage('Authentication was cancelled', 'info');
         } else {
             throw new Error(result.error || 'Login failed');
         }
     } catch (error) {
         console.error('Google login error:', error);
-        showMessage('Failed to sign in: ' + error.message, 'error');
         
-        // Reset button
+        // Show more user-friendly error messages
+        let errorMessage = 'Failed to sign in';
+        if (error.message.includes('network') || error.message.includes('fetch')) {
+            errorMessage = 'Network error. Please check your internet connection.';
+        } else if (error.message.includes('invalid_grant') || error.message.includes('authorization')) {
+            errorMessage = 'Invalid authorization code. Please try again.';
+        } else if (error.message.includes('cancelled')) {
+            errorMessage = 'Authentication was cancelled';
+        } else {
+            errorMessage = `Authentication failed: ${error.message}`;
+        }
+        
+        showMessage(errorMessage, 'error');
+    } finally {
+        // Reset button state
         elements.googleLoginBtn.disabled = false;
         elements.googleLoginBtn.innerHTML = `
             <svg class="google-icon" viewBox="0 0 24 24">
@@ -746,95 +817,60 @@ Answer:`;
 
 // UI updates
 function displayResponse(question, answer) {
-    // Clear welcome message if it exists
-    const welcomeMessage = elements.responseText.querySelector('.welcome-message');
-    if (welcomeMessage) {
-        welcomeMessage.remove();
-    }
+    // Get the Q&A content area
+    const qaContent = document.getElementById('qaContent');
     
-    // Create new response container with enhanced styling
-    const responseContainer = document.createElement('div');
-    responseContainer.className = 'response-container';
-    responseContainer.style.cssText = `
-        margin-bottom: 20px;
-        padding: 16px;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
-        border-radius: 12px;
-        border-left: 4px solid rgba(64, 150, 255, 0.7);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        backdrop-filter: blur(10px);
-        animation: slideIn 0.3s ease-out;
-    `;
+    // Clear welcome message if it exists
+    const welcomeMessage = qaContent.querySelector('div[style*="text-align: center"]');
+    if (welcomeMessage) welcomeMessage.remove();
     
     // Add timestamp
     const timestamp = new Date().toLocaleTimeString();
-    const timestampDiv = document.createElement('div');
-    timestampDiv.style.cssText = `
-        font-size: 10px;
-        color: rgba(255, 255, 255, 0.5);
-        margin-bottom: 8px;
-        text-align: right;
+    
+    // Create Q&A pair
+    const qaPair = document.createElement('div');
+    qaPair.className = 'qa-pair';
+    qaPair.innerHTML = `
+        <div class="qa-timestamp">${timestamp}</div>
+        <div class="qa-question">
+            <div class="qa-label">❓ Question</div>
+            <div class="qa-content-text">${question}</div>
+        </div>
+        <div class="qa-answer">
+            <div class="qa-label">💡 Answer</div>
+            <div class="qa-content-text">${answer}</div>
+        </div>
     `;
-    timestampDiv.textContent = timestamp;
     
-    const questionDiv = document.createElement('div');
-    questionDiv.className = 'question-text';
-    questionDiv.style.cssText = `
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.8);
-        font-weight: 600;
-        margin-bottom: 12px;
-        padding: 8px 12px;
-        background: rgba(64, 150, 255, 0.1);
-        border-radius: 8px;
-        border-left: 3px solid rgba(64, 150, 255, 0.5);
-    `;
-    questionDiv.textContent = `❓ ${question}`;
-    
-    const answerDiv = document.createElement('div');
-    answerDiv.className = 'response-text';
-    answerDiv.style.cssText = `
-        font-size: 13px;
-        line-height: 1.6;
-        color: rgba(255, 255, 255, 0.9);
-        padding: 8px 12px;
-        background: rgba(82, 196, 26, 0.05);
-        border-radius: 8px;
-        border-left: 3px solid rgba(82, 196, 26, 0.5);
-        white-space: pre-wrap;
-    `;
-    answerDiv.textContent = `💡 ${answer}`;
-    
-    responseContainer.appendChild(timestampDiv);
-    responseContainer.appendChild(questionDiv);
-    responseContainer.appendChild(answerDiv);
-    
-    // Add to top of responses (latest first)
-    if (elements.responseText.firstChild) {
-        elements.responseText.insertBefore(responseContainer, elements.responseText.firstChild);
+    // Add to top of the content area (latest first)
+    if (qaContent.firstChild) {
+        qaContent.insertBefore(qaPair, qaContent.firstChild);
     } else {
-        elements.responseText.appendChild(responseContainer);
+        qaContent.appendChild(qaPair);
     }
     
-    // Scroll to top to show latest answer
-    elements.responseArea.scrollTop = 0;
+    // Scroll to top to show latest Q&A pair
+    document.getElementById('qaSection').scrollTop = 0;
     
     // Add slide-in animation
-    const style = document.createElement('style');
-    style.textContent = `
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-    `;
+    qaPair.style.animation = 'slideIn 0.3s ease-out';
+    
+    // Add slide-in animation keyframes if not already present
     if (!document.head.querySelector('style[data-animations]')) {
+        const style = document.createElement('style');
         style.setAttribute('data-animations', 'true');
+        style.textContent = `
+            @keyframes slideIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(-10px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+        `;
         document.head.appendChild(style);
     }
 }
@@ -865,13 +901,26 @@ function updateStatus(type, message) {
 }
 
 function clearResponse() {
-    elements.responseText.innerHTML = `
-        <div class="welcome-message" style="text-align: center; padding: 20px; color: rgba(255, 255, 255, 0.7);">
-            <h3>🎯 AI Interview Assistant Ready</h3>
-            <p>Click the microphone to start continuous recording mode.</p>
-            <p>Ask questions naturally - I'll provide contextual answers based on your resume.</p>
-        </div>
-    `;
+    // Clear Q&A content
+    const qaContent = document.getElementById('qaContent');
+    if (qaContent) {
+        qaContent.innerHTML = `
+            <div style="text-align: center; padding: 20px; color: rgba(255, 255, 255, 0.5); font-size: 11px;">
+                Your questions and AI responses will appear here...
+            </div>
+        `;
+    }
+    
+    // Also clear the old response area if it exists (for backward compatibility)
+    if (elements.responseText) {
+        elements.responseText.innerHTML = `
+            <div class="welcome-message" style="text-align: center; padding: 20px; color: rgba(255, 255, 255, 0.7);">
+                <h3>🎯 AI Interview Assistant Ready</h3>
+                <p>Click the microphone to start continuous recording mode.</p>
+                <p>Ask questions naturally - I'll provide contextual answers based on your resume.</p>
+            </div>
+        `;
+    }
 }
 
 function updateOverlayUI(isOverlay) {

@@ -1,7 +1,7 @@
 {
-  "name": "cluely-clone",
+  "name": "for-your-interview",
   "version": "1.0.0",
-  "description": "AI-Powered Interview Assistant - Transparent overlay application for real-time interview assistance",
+  "description": "For Your Interview - AI-Powered Interview Assistant - Transparent overlay application for real-time interview assistance",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -22,9 +22,10 @@
     "overlay",
     "voice-recognition",
     "openai",
-    "gemini"
+    "gemini",
+    "for-your-interview"
   ],
-  "author": "Cluely-Clone Team",
+  "author": "For Your Interview Team",
   "license": "MIT",
   "devDependencies": {
     "electron": "^27.0.0",
@@ -37,8 +38,8 @@
     "pdf-parse": "^1.1.1"
   },
   "build": {
-    "appId": "com.cluely.interview-assistant",
-    "productName": "Cluely Interview Assistant",
+    "appId": "com.foryourinterview.interview-assistant",
+    "productName": "For Your Interview",
     "directories": {
       "output": "dist"
     },
@@ -48,6 +49,9 @@
       "preload.js",
       "index.html",
       "package.json",
+      "ForYourInterview.png",
+      "favicon.png",
+      "icon.ico",
       "node_modules/**/*"
     ],
     "mac": {
@@ -93,10 +97,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-username/cluely-clone.git"
+    "url": "https://github.com/your-username/forYourInterview.git"
   },
   "bugs": {
-    "url": "https://github.com/your-username/cluely-clone/issues"
+    "url": "https://github.com/your-username/forYourInterview/issues"
   },
-  "homepage": "https://github.com/your-username/cluely-clone#readme"
+  "homepage": "https://github.com/your-username/forYourInterview#readme"
 }

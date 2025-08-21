@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   googleLogin: () => ipcRenderer.invoke('google-login'),
   googleLogout: () => ipcRenderer.invoke('google-logout'),
   getCurrentUser: () => ipcRenderer.invoke('get-current-user'),
+  submitAuthCode: (authCode) => ipcRenderer.invoke('submit-auth-code', authCode),
   
   // API requests
   makeApiRequest: (requestData) => ipcRenderer.invoke('make-api-request', requestData),
