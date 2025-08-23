@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Experience Tracking Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #444;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .pass { background: #1a4a1a; border: 1px solid #4a8a4a; }
+        .fail { background: #4a1a1a; border: 1px solid #8a4a4a; }
+        .info { background: #1a1a4a; border: 1px solid #4a4a8a; }
+        button {
+            background: #4a8aff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #6a9aff; }
+        .metrics-display {
+            background: #333;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .qa-pair {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid #4a8aff;
+        }
+        .question { color: #ffaa4a; margin-bottom: 10px; }
+        .answer { color: #4aff8a; }
+        pre { background: #1a1a1a; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Real-Time Experience Tracking System Test</h1>
+    
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="simulateInterviewSession()">Simulate Interview Session</button>
+        <button onclick="testAdaptivePrompts()">Test Adaptive Prompts</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Current Experience Data</h2>
+        <div id="experienceData" class="metrics-display">
+            <em>No data yet - run tests to see experience tracking in action</em>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="testResults"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Simulated Q&A Session</h2>
+        <div id="qaSession"></div>
+    </div>
+
+    <script>
+        // Mock configuration for testing
+        let currentConfig = {
+            provider: 'openai',
+            resumeContent: `John Doe - Senior Software Engineer
+            
+Experience:
+- 5+ years in full-stack development
+- Expert in JavaScript, React, Node.js
+- Led team of 6 developers at TechCorp
+- Built scalable microservices architecture
+- Experience with AWS, Docker, Kubernetes
+
+Skills:
+- Frontend: React, Vue.js, TypeScript
+- Backend: Node.js, Python, Java
+- Databases: PostgreSQL, MongoDB, Redis
+- DevOps: Docker, Kubernetes, CI/CD
+- Leadership and mentoring experience`
+        };
+
+        // Copy the experience tracking system from renderer.js
+        function generateSessionId() {
+            return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        let experienceData = {
+            sessionId: generateSessionId(),
+            startTime: Date.now(),
+            interactions: [],
+            contextHistory: [],
+            userProfile: {
+                responsePatterns: {},
+                preferredTopics: [],
+                difficultyLevel: 'medium',
+                engagementScore: 0.5
+            },
+            realTimeMetrics: {
+                averageResponseTime: 0,
+                questionComplexity: 0,
+                conversationFlow: 'good',
+                adaptationNeeded: false
+            }
+        };
+
+        const EXPERIENCE_WEIGHTS = {
+            responseRelevance: 0.3,
+            conversationFlow: 0.25,
+            userEngagement: 0.2,
+            questionComplexity: 0.15,
+            adaptationSuccess: 0.1
+        };
+
+        // Experience tracking functions
+        function trackInteraction(question, answer, responseTime, metadata = {}) {
+            const interaction = {
+                id: generateInteractionId(),
+                timestamp: Date.now(),
+                question: question,
+                answer: answer,
+                responseTime: responseTime,
+                questionComplexity: analyzeQuestionComplexity(question),
+                answerRelevance: analyzeAnswerRelevance(question, answer),
+                userEngagement: calculateUserEngagement(),
+                metadata: metadata
+            };
+            
+            experienceData.interactions.push(interaction);
+            updateContextHistory(interaction);
+            updateUserProfile(interaction);
+            updateRealTimeMetrics(interaction);
+            
+            if (experienceData.interactions.length > 50) {
+                experienceData.interactions = experienceData.interactions.slice(-50);
+            }
+            
+            return interaction;
+        }
+
+        function generateInteractionId() {
+            return 'int_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+        }
+
+        function analyzeQuestionComplexity(question) {
+            const complexityIndicators = {
+                technical: /\b(algorithm|architecture|design pattern|database|api|framework|optimization|scalability)\b/i,
+                behavioral: /\b(tell me about|describe|experience|situation|challenge|conflict|leadership)\b/i,
+                analytical: /\b(how would you|what if|analyze|solve|approach|strategy)\b/i,
+                specific: /\b(specific|particular|exact|precise|detailed)\b/i
+            };
+            
+            let complexity = 0.3;
+            const wordCount = question.split(' ').length;
+            
+            if (wordCount > 20) complexity += 0.3;
+            else if (wordCount > 10) complexity += 0.2;
+            else complexity += 0.1;
+            
+            Object.keys(complexityIndicators).forEach(type => {
+                if (complexityIndicators[type].test(question)) {
+                    complexity += 0.2;
+                }
+            });
+            
+            return Math.min(complexity, 1.0);
+        }
+
+        function analyzeAnswerRelevance(question, answer) {
+            const questionWords = question.toLowerCase().split(/\W+/).filter(w => w.length > 3);
+            const answerWords = answer.toLowerCase().split(/\W+/).filter(w => w.length > 3);
+            
+            const overlap = questionWords.filter(word => answerWords.includes(word)).length;
+            const keywordRelevance = questionWords.length > 0 ? overlap / questionWords.length : 0;
+            
+            const answerLength = answer.split(' ').length;
+            const lengthScore = answerLength > 50 && answerLength < 200 ? 1.0 : 
+                               answerLength > 20 && answerLength < 250 ? 0.8 : 0.6;
+            
+            return (keywordRelevance * 0.6 + lengthScore * 0.4);
+        }
+
+        function calculateUserEngagement() {
+            const recentInteractions = experienceData.interactions.slice(-5);
+            if (recentInteractions.length === 0) return 0.5;
+            
+            const avgResponseTime = recentInteractions.reduce((sum, int) => sum + int.responseTime, 0) / recentInteractions.length;
+            const avgComplexity = recentInteractions.reduce((sum, int) => sum + int.questionComplexity, 0) / recentInteractions.length;
+            
+            let engagement = 0.5;
+            
+            if (avgResponseTime < 3000 && avgComplexity > 0.6) engagement += 0.3;
+            else if (avgResponseTime < 5000 && avgComplexity > 0.4) engagement += 0.2;
+            else if (avgResponseTime > 10000) engagement -= 0.2;
+            
+            return Math.max(0.1, Math.min(1.0, engagement));
+        }
+
+        function updateContextHistory(interaction) {
+            const contextEntry = {
+                timestamp: interaction.timestamp,
+                questionType: categorizeQuestion(interaction.question),
+                complexity: interaction.questionComplexity,
+                relevance: interaction.answerRelevance,
+                responseTime: interaction.responseTime
+            };
+            
+            experienceData.contextHistory.push(contextEntry);
+            
+            if (experienceData.contextHistory.length > 20) {
+                experienceData.contextHistory = experienceData.contextHistory.slice(-20);
+            }
+        }
+
+        function categorizeQuestion(question) {
+            const categories = {
+                technical: /\b(code|programming|algorithm|database|api|framework|technology|system)\b/i,
+                behavioral: /\b(tell me|describe|experience|situation|time when|challenge|conflict)\b/i,
+                analytical: /\b(how would|what if|analyze|solve|approach|design|strategy)\b/i,
+                background: /\b(background|education|previous|career|journey|why)\b/i,
+                situational: /\b(if you were|imagine|scenario|hypothetical|what would you do)\b/i
+            };
+            
+            for (const [category, pattern] of Object.entries(categories)) {
+                if (pattern.test(question)) {
+                    return category;
+                }
+            }
+            
+            return 'general';
+        }
+
+        function updateUserProfile(interaction) {
+            const questionType = categorizeQuestion(interaction.question);
+            
+            if (!experienceData.userProfile.responsePatterns[questionType]) {
+                experienceData.userProfile.responsePatterns[questionType] = {
+                    count: 0,
+                    avgRelevance: 0,
+                    avgResponseTime: 0,
+                    avgComplexity: 0
+                };
+            }
+            
+            const pattern = experienceData.userProfile.responsePatterns[questionType];
+            pattern.count++;
+            pattern.avgRelevance = (pattern.avgRelevance * (pattern.count - 1) + interaction.answerRelevance) / pattern.count;
+            pattern.avgResponseTime = (pattern.avgResponseTime * (pattern.count - 1) + interaction.responseTime) / pattern.count;
+            pattern.avgComplexity = (pattern.avgComplexity * (pattern.count - 1) + interaction.questionComplexity) / pattern.count;
+            
+            if (interaction.answerRelevance > 0.7) {
+                if (!experienceData.userProfile.preferredTopics.includes(questionType)) {
+                    experienceData.userProfile.preferredTopics.push(questionType);
+                }
+            }
+            
+            const recentComplexity = experienceData.interactions.slice(-10).reduce((sum, int) => sum + int.questionComplexity, 0) / Math.min(10, experienceData.interactions.length);
+            if (recentComplexity > 0.7) {
+                experienceData.userProfile.difficultyLevel = 'hard';
+            } else if (recentComplexity > 0.4) {
+                experienceData.userProfile.difficultyLevel = 'medium';
+            } else {
+                experienceData.userProfile.difficultyLevel = 'easy';
+            }
+            
+            experienceData.userProfile.engagementScore = calculateUserEngagement();
+        }
+
+        function updateRealTimeMetrics(interaction) {
+            const recentInteractions = experienceData.interactions.slice(-10);
+            
+            experienceData.realTimeMetrics.averageResponseTime = 
+                recentInteractions.reduce((sum, int) => sum + int.responseTime, 0) / recentInteractions.length;
+            
+            experienceData.realTimeMetrics.questionComplexity = 
+                recentInteractions.reduce((sum, int) => sum + int.questionComplexity, 0) / recentInteractions.length;
+            
+            const recentRelevance = recentInteractions.slice(-3).reduce((sum, int) => sum + int.answerRelevance, 0) / Math.min(3, recentInteractions.length);
+            if (recentRelevance > 0.8) {
+                experienceData.realTimeMetrics.conversationFlow = 'excellent';
+            } else if (recentRelevance > 0.6) {
+                experienceData.realTimeMetrics.conversationFlow = 'good';
+            } else if (recentRelevance > 0.4) {
+                experienceData.realTimeMetrics.conversationFlow = 'fair';
+            } else {
+                experienceData.realTimeMetrics.conversationFlow = 'poor';
+            }
+            
+            experienceData.realTimeMetrics.adaptationNeeded = 
+                recentRelevance < 0.5 || experienceData.realTimeMetrics.averageResponseTime > 8000;
+        }
+
+        function buildDynamicPrompt(question) {
+            const basePrompt = `You are an AI interview assistant. Based on the following resume and real-time conversation context, provide a concise, professional answer to the interview question.`;
+            
+            const contextPrompt = buildExperienceContext();
+            const adaptivePrompt = buildAdaptiveInstructions();
+            
+            return `${basePrompt}\n\n${contextPrompt}\n\n${adaptivePrompt}\n\nResume:\n${currentConfig.resumeContent}\n\nQuestion: ${question}\n\nAnswer:`;
+        }
+
+        function buildExperienceContext() {
+            const recentInteractions = experienceData.interactions.slice(-5);
+            const userProfile = experienceData.userProfile;
+            const metrics = experienceData.realTimeMetrics;
+            
+            let context = "CONVERSATION CONTEXT:\n";
+            
+            if (recentInteractions.length > 0) {
+                context += `- Recent interaction patterns: ${recentInteractions.length} questions covered\n`;
+                context += `- Question types discussed: ${[...new Set(recentInteractions.map(int => categorizeQuestion(int.question)))].join(', ')}\n`;
+                context += `- Average response relevance: ${(recentInteractions.reduce((sum, int) => sum + int.answerRelevance, 0) / recentInteractions.length * 100).toFixed(0)}%\n`;
+            }
+            
+            context += `- User engagement level: ${userProfile.engagementScore > 0.7 ? 'High' : userProfile.engagementScore > 0.4 ? 'Medium' : 'Low'}\n`;
+            context += `- Preferred difficulty: ${userProfile.difficultyLevel}\n`;
+            
+            if (userProfile.preferredTopics.length > 0) {
+                context += `- Strong areas: ${userProfile.preferredTopics.join(', ')}\n`;
+            }
+            
+            context += `- Conversation flow: ${metrics.conversationFlow}\n`;
+            context += `- Current question complexity: ${(metrics.questionComplexity * 100).toFixed(0)}%\n`;
+            
+            return context;
+        }
+
+        function buildAdaptiveInstructions() {
+            const metrics = experienceData.realTimeMetrics;
+            const userProfile = experienceData.userProfile;
+            
+            let instructions = "ADAPTIVE RESPONSE GUIDELINES:\n";
+            
+            if (metrics.conversationFlow === 'poor') {
+                instructions += "- Focus on clearer, more direct answers with specific examples\n";
+                instructions += "- Use simpler language and shorter sentences\n";
+            } else if (metrics.conversationFlow === 'excellent') {
+                instructions += "- Provide more detailed insights and advanced concepts\n";
+                instructions += "- Include industry best practices and forward-thinking perspectives\n";
+            }
+            
+            if (userProfile.engagementScore < 0.4) {
+                instructions += "- Make responses more engaging with concrete examples\n";
+                instructions += "- Ask follow-up questions to encourage interaction\n";
+            } else if (userProfile.engagementScore > 0.7) {
+                instructions += "- Provide comprehensive answers with multiple perspectives\n";
+                instructions += "- Include advanced technical details where appropriate\n";
+            }
+            
+            if (userProfile.difficultyLevel === 'hard') {
+                instructions += "- Include advanced concepts and technical depth\n";
+                instructions += "- Reference industry standards and best practices\n";
+            } else if (userProfile.difficultyLevel === 'easy') {
+                instructions += "- Keep explanations simple and accessible\n";
+                instructions += "- Focus on fundamental concepts and basic examples\n";
+            }
+            
+            if (metrics.adaptationNeeded) {
+                instructions += "- IMPORTANT: Previous responses may not have been optimal. Adjust approach significantly.\n";
+                instructions += "- Focus on relevance and clarity over complexity\n";
+            }
+            
+            instructions += "\nKeep responses under 150 words and focus on relevant experience and skills.";
+            
+            return instructions;
+        }
+
+        // Test functions
+        function addTestResult(message, type = 'info') {
+            const resultsDiv = document.getElementById('testResults');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-result ${type}`;
+            resultDiv.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong>: ${message}`;
+            resultsDiv.appendChild(resultDiv);
+        }
+
+        function updateExperienceDisplay() {
+            const displayDiv = document.getElementById('experienceData');
+            displayDiv.innerHTML = `
+                <h3>Session: ${experienceData.sessionId}</h3>
+                <p><strong>Total Interactions:</strong> ${experienceData.interactions.length}</p>
+                <p><strong>User Profile:</strong></p>
+                <ul>
+                    <li>Difficulty Level: ${experienceData.userProfile.difficultyLevel}</li>
+                    <li>Engagement Score: ${(experienceData.userProfile.engagementScore * 100).toFixed(1)}%</li>
+                    <li>Preferred Topics: ${experienceData.userProfile.preferredTopics.join(', ') || 'None yet'}</li>
+                </ul>
+                <p><strong>Real-time Metrics:</strong></p>
+                <ul>
+                    <li>Avg Response Time: ${experienceData.realTimeMetrics.averageResponseTime.toFixed(0)}ms</li>
+                    <li>Question Complexity: ${(experienceData.realTimeMetrics.questionComplexity * 100).toFixed(1)}%</li>
+                    <li>Conversation Flow: ${experienceData.realTimeMetrics.conversationFlow}</li>
+                    <li>Adaptation Needed: ${experienceData.realTimeMetrics.adaptationNeeded ? 'Yes' : 'No'}</li>
+                </ul>
+            `;
+        }
+
+        function runAllTests() {
+            addTestResult('🚀 Starting comprehensive experience tracking tests...', 'info');
+            
+            // Test 1: Basic tracking functionality
+            testBasicTracking();
+            
+            // Test 2: Question complexity analysis
+            testQuestionComplexity();
+            
+            // Test 3: Answer relevance scoring
+            testAnswerRelevance();
+            
+            // Test 4: User engagement calculation
+            testUserEngagement();
+            
+            // Test 5: Dynamic prompt generation
+            testDynamicPrompts();
+            
+            // Test 6: Memory management
+            testMemoryManagement();
+            
+            addTestResult('✅ All tests completed!', 'pass');
+            updateExperienceDisplay();
+        }
+
+        function testBasicTracking() {
+            addTestResult('Testing basic interaction tracking...', 'info');
+            
+            const initialCount = experienceData.interactions.length;
+            const interaction = trackInteraction(
+                "Tell me about your experience with React",
+                "I have 3+ years of experience with React, building scalable web applications...",
+                2500,
+                { test: true }
+            );
+            
+            if (experienceData.interactions.length === initialCount + 1) {
+                addTestResult('✅ Interaction tracking works correctly', 'pass');
+            } else {
+                addTestResult('❌ Interaction tracking failed', 'fail');
+            }
+            
+            if (interaction.id && interaction.timestamp && interaction.questionComplexity !== undefined) {
+                addTestResult('✅ Interaction data structure is complete', 'pass');
+            } else {
+                addTestResult('❌ Interaction data structure is incomplete', 'fail');
+            }
+        }
+
+        function testQuestionComplexity() {
+            addTestResult('Testing question complexity analysis...', 'info');
+            
+            const testCases = [
+                { question: "Hi", expectedRange: [0.3, 0.5] },
+                { question: "Tell me about your experience", expectedRange: [0.4, 0.7] },
+                { question: "How would you design a scalable microservices architecture with database optimization?", expectedRange: [0.7, 1.0] }
+            ];
+            
+            testCases.forEach((testCase, index) => {
+                const complexity = analyzeQuestionComplexity(testCase.question);
+                const [min, max] = testCase.expectedRange;
+                
+                if (complexity >= min && complexity <= max) {
+                    addTestResult(`✅ Question ${index + 1} complexity correctly analyzed: ${(complexity * 100).toFixed(1)}%`, 'pass');
+                } else {
+                    addTestResult(`❌ Question ${index + 1} complexity analysis failed: ${(complexity * 100).toFixed(1)}% (expected ${min * 100}-${max * 100}%)`, 'fail');
+                }
+            });
+        }
+
+        function testAnswerRelevance() {
+            addTestResult('Testing answer relevance scoring...', 'info');
+            
+            const testCases = [
+                {
+                    question: "Tell me about your React experience",
+                    answer: "I have extensive React experience building components and managing state",
+                    expectedRange: [0.6, 1.0]
+                },
+                {
+                    question: "What is your database experience?",
+                    answer: "I like pizza and movies",
+                    expectedRange: [0.0, 0.4]
+                }
+            ];
+            
+            testCases.forEach((testCase, index) => {
+                const relevance = analyzeAnswerRelevance(testCase.question, testCase.answer);
+                const [min, max] = testCase.expectedRange;
+                
+                if (relevance >= min && relevance <= max) {
+                    addTestResult(`✅ Answer ${index + 1} relevance correctly scored: ${(relevance * 100).toFixed(1)}%`, 'pass');
+                } else {
+                    addTestResult(`❌ Answer ${index + 1} relevance scoring failed: ${(relevance * 100).toFixed(1)}% (expected ${min * 100}-${max * 100}%)`, 'fail');
+                }
+            });
+        }
+
+        function testUserEngagement() {
+            addTestResult('Testing user engagement calculation...', 'info');
+            
+            // Add some interactions with different response times
+            trackInteraction("Easy question", "Simple answer", 1000);
+            trackInteraction("Medium question about algorithms", "Detailed algorithmic answer", 3000);
+            trackInteraction("Complex system design question", "Comprehensive system design response", 2000);
+            
+            const engagement = calculateUserEngagement();
+            
+            if (engagement >= 0.1 && engagement <= 1.0) {
+                addTestResult(`✅ User engagement calculated: ${(engagement * 100).toFixed(1)}%`, 'pass');
+            } else {
+                addTestResult(`❌ User engagement calculation out of range: ${engagement}`, 'fail');
+            }
+        }
+
+        function testDynamicPrompts() {
+            addTestResult('Testing dynamic prompt generation...', 'info');
+            
+            const prompt = buildDynamicPrompt("Tell me about your leadership experience");
+            
+            if (prompt.includes('CONVERSATION CONTEXT') && prompt.includes('ADAPTIVE RESPONSE GUIDELINES')) {
+                addTestResult('✅ Dynamic prompt includes context and adaptive guidelines', 'pass');
+            } else {
+                addTestResult('❌ Dynamic prompt missing required sections', 'fail');
+            }
+            
+            if (prompt.includes(currentConfig.resumeContent.substring(0, 20))) {
+                addTestResult('✅ Dynamic prompt includes resume content', 'pass');
+            } else {
+                addTestResult('❌ Dynamic prompt missing resume content', 'fail');
+            }
+        }
+
+        function testMemoryManagement() {
+            addTestResult('Testing memory management...', 'info');
+            
+            // Add 55 interactions to test the 50-interaction limit
+            for (let i = 0; i < 55; i++) {
+                trackInteraction(`Test question ${i}`, `Test answer ${i}`, 1000 + i * 10);
+            }
+            
+            if (experienceData.interactions.length <= 50) {
+                addTestResult(`✅ Memory management working: ${experienceData.interactions.length} interactions stored`, 'pass');
+            } else {
+                addTestResult(`❌ Memory management failed: ${experienceData.interactions.length} interactions stored (should be ≤50)`, 'fail');
+            }
+        }
+
+        function simulateInterviewSession() {
+            addTestResult('🎭 Simulating realistic interview session...', 'info');
+            
+            const questions = [
+                "Tell me about yourself",
+                "What's your experience with JavaScript?",
+                "How would you handle a difficult team member?",
+                "Describe a challenging project you worked on",
+                "How do you approach system design?",
+                "What's your experience with databases?",
+                "Tell me about a time you had to learn something quickly",
+                "How would you optimize a slow-performing application?"
+            ];
+            
+            const qaSession = document.getElementById('qaSession');
+            qaSession.innerHTML = '<h3>Simulated Interview Progress</h3>';
+            
+            questions.forEach((question, index) => {
+                setTimeout(() => {
+                    const responseTime = 2000 + Math.random() * 4000; // 2-6 seconds
+                    const answer = generateMockAnswer(question);
+                    
+                    const interaction = trackInteraction(question, answer, responseTime);
+                    
+                    const qaDiv = document.createElement('div');
+                    qaDiv.className = 'qa-pair';
+                    qaDiv.innerHTML = `
+                        <div class="question"><strong>Q${index + 1}:</strong> ${question}</div>
+                        <div class="answer"><strong>A:</strong> ${answer}</div>
+                        <div style="font-size: 0.8em; color: #888; margin-top: 10px;">
+                            Complexity: ${(interaction.questionComplexity * 100).toFixed(1)}% | 
+                            Relevance: ${(interaction.answerRelevance * 100).toFixed(1)}% | 
+                            Response Time: ${responseTime.toFixed(0)}ms
+                        </div>
+                    `;
+                    qaSession.appendChild(qaDiv);
+                    
+                    updateExperienceDisplay();
+                    
+                    if (index === questions.length - 1) {
+                        addTestResult('✅ Interview simulation completed', 'pass');
+                    }
+                }, index * 1000);
+            });
+        }
+
+        function generateMockAnswer(question) {
+            const answers = {
+                "Tell me about yourself": "I'm a senior software engineer with 5+ years of experience in full-stack development, specializing in React and Node.js.",
+                "What's your experience with JavaScript?": "I have extensive JavaScript experience, working with ES6+, async programming, and modern frameworks like React and Vue.",
+                "How would you handle a difficult team member?": "I would first try to understand their perspective through one-on-one conversation and find common ground for collaboration.",
+                "Describe a challenging project you worked on": "I led the migration of a monolithic application to microservices, which required careful planning and coordination across multiple teams.",
+                "How do you approach system design?": "I start by understanding requirements, then design for scalability, considering data flow, caching strategies, and fault tolerance.",
+                "What's your experience with databases?": "I've worked with both SQL and NoSQL databases, optimizing queries and designing schemas for high-performance applications.",
+                "Tell me about a time you had to learn something quickly": "When our team adopted Kubernetes, I spent weekends learning it and became the go-to person for deployment issues.",
+                "How would you optimize a slow-performing application?": "I'd start with profiling to identify bottlenecks, then optimize database queries, implement caching, and consider code-level improvements."
+            };
+            
+            return answers[question] || "That's a great question. Based on my experience, I would approach this by...";
+        }
+
+        function testAdaptivePrompts() {
+            addTestResult('🧠 Testing adaptive prompt behavior...', 'info');
+            
+            // Simulate poor performance to trigger adaptation
+            trackInteraction("Technical question", "Irrelevant answer", 8000, { relevance: 0.2 });
+            trackInteraction("Another question", "Another poor answer", 9000, { relevance: 0.3 });
+            
+            const adaptivePrompt = buildDynamicPrompt("How do you handle stress?");
+            
+            if (adaptivePrompt.includes('Previous responses may not have been optimal')) {
+                addTestResult('✅ Adaptive prompts correctly detect poor performance', 'pass');
+            } else {
+                addTestResult('❌ Adaptive prompts not responding to poor performance', 'fail');
+            }
+            
+            // Test high engagement scenario
+            trackInteraction("Complex technical question about microservices architecture", "Detailed technical response covering scalability patterns", 2500, { relevance: 0.9 });
+            
+            const highEngagementPrompt = buildDynamicPrompt("Tell me about your architecture experience");
+            
+            if (highEngagementPrompt.includes('comprehensive answers') || highEngagementPrompt.includes('advanced technical details')) {
+                addTestResult('✅ Adaptive prompts correctly respond to high engagement', 'pass');
+            } else {
+                addTestResult('❌ Adaptive prompts not responding to high engagement', 'fail');
+            }
+            
+            updateExperienceDisplay();
+        }
+
+        function clearResults() {
+            document.getElementById('testResults').innerHTML = '';
+            document.getElementById('qaSession').innerHTML = '';
+            
+            // Reset experience data
+            experienceData = {
+                sessionId: generateSessionId(),
+                startTime: Date.now(),
+                interactions: [],
+                contextHistory: [],
+                userProfile: {
+                    responsePatterns: {},
+                    preferredTopics: [],
+                    difficultyLevel: 'medium',
+                    engagementScore: 0.5
+                },
+                realTimeMetrics: {
+                    averageResponseTime: 0,
+                    questionComplexity: 0,
+                    conversationFlow: 'good',
+                    adaptationNeeded: false
+                }
+            };
+            
+            updateExperienceDisplay();
+            addTestResult('🧹 Test environment cleared', 'info');
+        }
+
+        // Initialize display on page load
+        window.onload = function() {
+            updateExperienceDisplay();
+            addTestResult('🚀 Experience tracking test environment ready', 'info');
+        };
+    </script>
+</body>
+</html>
