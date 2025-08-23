@@ -13,8 +13,49 @@ let currentConfig = {
     geminiModel: 'gemini-pro'
 };
 
+// Experience tracking utility functions
+function generateSessionId() {
+    return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+// Experience tracking system
+let experienceData = {
+    sessionId: generateSessionId(),
+    startTime: Date.now(),
+    interactions: [],
+    contextHistory: [],
+    userProfile: {
+        responsePatterns: {},
+        preferredTopics: [],
+        difficultyLevel: 'medium',
+        engagementScore: 0.5
+    },
+    realTimeMetrics: {
+        averageResponseTime: 0,
+        questionComplexity: 0,
+        conversationFlow: 'good',
+        adaptationNeeded: false
+    }
+};
+
+// Experience scoring weights
+const EXPERIENCE_WEIGHTS = {
+    responseRelevance: 0.3,
+    conversationFlow: 0.25,
+    userEngagement: 0.2,
+    questionComplexity: 0.15,
+    adaptationSuccess: 0.1
+};
+
 // DOM elements
 const elements = {
+    // Activation
+    activationSection: document.getElementById('activationSection'),
+    activationCodeInput: document.getElementById('activationCodeInput'),
+    activateBtn: document.getElementById('activateBtn'),
+    skipActivationBtn: document.getElementById('skipActivationBtn'),
+    getCodeLink: document.getElementById('getCodeLink'),
+    
     // Login
     loginSection: document.getElementById('loginSection'),
     googleLoginBtn: document.getElementById('googleLoginBtn'),
@@ -63,7 +104,7 @@ const elements = {
 // Initialize application
 document.addEventListener('DOMContentLoaded', () => {
     initializeEventListeners();
-    checkUserAuthentication();
+    checkActivationStatus();
     loadSavedConfig();
     checkMicrophonePermission();
     setupWindowResizeHandling();
@@ -126,6 +167,110 @@ function recalculateResizableAreas() {
 
 // Event listeners setup
 function initializeEventListeners() {
+    // Activation controls
+    if (elements.activateBtn) {
+        elements.activateBtn.addEventListener('click', handleActivation);
+    }
+    if (elements.skipActivationBtn) {
+        elements.skipActivationBtn.addEventListener('click', skipActivation);
+    }
+    if (elements.getCodeLink) {
+        elements.getCodeLink.addEventListener('click', openActivationCodePage);
+    }
+    if (elements.activationCodeInput) {
+        // Auto-format activation code input - flexible formatting for variable length codes
+        elements.activationCodeInput.addEventListener('input', (e) => {
+            let value = e.target.value.replace(/[^A-Z0-9-]/g, '').toUpperCase();
+            
+            // Don't auto-format if user is typing a dash or if it already looks formatted
+            if (value.includes('-') && value.startsWith('LLM-')) {
+                // Just ensure it's uppercase and limit length
+                e.target.value = value.substring(0, 30); // Allow up to 30 characters for longer codes
+                return;
+            }
+            
+            // Remove any existing dashes for processing
+            let cleanValue = value.replace(/[^A-Z0-9]/g, '');
+            
+            // Ensure it starts with LLM
+            if (cleanValue.length > 0 && !cleanValue.startsWith('LLM')) {
+                // If user types something that doesn't start with LLM, prepend LLM
+                if (cleanValue.length <= 20) { // Only if it's not too long
+                    cleanValue = 'LLM' + cleanValue;
+                }
+            }
+            
+            // Format with dashes every 4 characters after LLM
+            let formatted = '';
+            if (cleanValue.length > 0) {
+                formatted = cleanValue.substring(0, 3); // LLM
+                let remaining = cleanValue.substring(3);
+                
+                // Add dashes every 4 characters
+                for (let i = 0; i < remaining.length; i += 4) {
+                    if (i > 0 || formatted.length > 3) {
+                        formatted += '-';
+                    }
+                    formatted += remaining.substring(i, i + 4);
+                }
+            }
+            
+            // Limit to reasonable length (30 characters to accommodate longer codes)
+            if (formatted.length > 30) {
+                formatted = formatted.substring(0, 30);
+            }
+            
+            e.target.value = formatted;
+        });
+
+        // Handle paste events - more flexible for different code formats
+        elements.activationCodeInput.addEventListener('paste', (e) => {
+            e.preventDefault();
+            const paste = (e.clipboardData || window.clipboardData).getData('text');
+            
+            // If the pasted content already looks like a properly formatted activation code, use it as-is
+            if (paste.match(/^LLM-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+$/i)) {
+                e.target.value = paste.toUpperCase().substring(0, 30);
+                return;
+            }
+            
+            // Otherwise, clean and format it
+            const cleaned = paste.replace(/[^A-Z0-9]/g, '').toUpperCase();
+            
+            // Format the pasted content
+            let formatted = '';
+            if (cleaned.length >= 3) {
+                // Check if it starts with LLM, if not prepend it
+                let processValue = cleaned.startsWith('LLM') ? cleaned : 'LLM' + cleaned;
+                
+                formatted = processValue.substring(0, 3); // LLM
+                let remaining = processValue.substring(3);
+                
+                // Add dashes every 4 characters
+                for (let i = 0; i < remaining.length; i += 4) {
+                    if (i > 0 || formatted.length > 3) {
+                        formatted += '-';
+                    }
+                    formatted += remaining.substring(i, i + 4);
+                }
+            }
+            
+            // Limit to reasonable length
+            if (formatted.length > 30) {
+                formatted = formatted.substring(0, 30);
+            }
+            
+            e.target.value = formatted;
+        });
+
+        // Enter key handling
+        elements.activationCodeInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleActivation();
+            }
+        });
+    }
+    
     // Window controls
     elements.closeBtn.addEventListener('click', () => {
         window.electronAPI.closeWindow();
@@ -174,28 +319,129 @@ function initializeEventListeners() {
     // Keyboard shortcuts
     document.addEventListener('keydown', handleKeyDown);
     
-    // Google login
-    elements.googleLoginBtn.addEventListener('click', handleGoogleLogin);
-    elements.logoutBtn.addEventListener('click', handleLogout);
-    
     // Overlay mode listener
-    window.electronAPI.onOverlayModeChanged((isOverlay) => {
-        updateOverlayUI(isOverlay);
-    });
+    if (window.electronAPI && window.electronAPI.onOverlayModeChanged) {
+        window.electronAPI.onOverlayModeChanged((isOverlay) => {
+            updateOverlayUI(isOverlay);
+        });
+    }
+}
+
+// Activation functions
+async function checkActivationStatus() {
+    try {
+        // Always show activation section first, then check status
+        showActivationSection();
+        
+        // Check if electronAPI is available
+        if (!window.electronAPI || !window.electronAPI.checkActivation) {
+            console.warn('ElectronAPI not available, keeping activation section visible');
+            return;
+        }
+        
+        const isActivated = await window.electronAPI.checkActivation();
+        if (isActivated) {
+            // Hide activation section and show config directly
+            if (elements.activationSection) {
+                elements.activationSection.classList.add('hidden');
+            }
+            showConfigScreen();
+        }
+        // If not activated, keep activation section visible (already shown above)
+    } catch (error) {
+        console.error('Error checking activation status:', error);
+        // On error, keep activation section visible (already shown above)
+    }
+}
+
+function showActivationSection() {
+    // Show activation section
+    if (elements.activationSection) {
+        elements.activationSection.classList.remove('hidden');
+    }
+    // Hide other sections
+    if (elements.loginSection) {
+        elements.loginSection.classList.add('hidden');
+    }
+    if (elements.configSection) {
+        elements.configSection.classList.add('hidden');
+    }
+    if (elements.interviewSection) {
+        elements.interviewSection.classList.add('hidden');
+    }
+}
+
+async function handleActivation() {
+    if (!elements.activationCodeInput || !elements.activateBtn) return;
+    
+    const code = elements.activationCodeInput.value.trim();
+    if (!code) {
+        showMessage('Please enter an activation code', 'error');
+        return;
+    }
+    
+    try {
+        elements.activateBtn.disabled = true;
+        elements.activateBtn.textContent = 'Activating...';
+        
+        const result = await window.electronAPI.activateWithCode(code);
+        
+        if (result.success) {
+            showMessage('Successfully activated! Welcome to For Your Interview.', 'success');
+            // Hide activation section and proceed to login
+            elements.activationSection.classList.add('hidden');
+            checkUserAuthentication();
+        } else {
+            throw new Error(result.error || 'Activation failed');
+        }
+    } catch (error) {
+        console.error('Activation error:', error);
+        showMessage(error.message || 'Activation failed. Please check your code and try again.', 'error');
+    } finally {
+        elements.activateBtn.disabled = false;
+        elements.activateBtn.textContent = 'Activate';
+    }
+}
+
+async function skipActivation() {
+    try {
+        const result = await window.electronAPI.skipActivation();
+        if (result.success) {
+            showMessage('Continuing with trial mode', 'success');
+            // Hide activation section and proceed to login
+            if (elements.activationSection) {
+                elements.activationSection.classList.add('hidden');
+            }
+            checkUserAuthentication();
+        } else {
+            throw new Error(result.error || 'Failed to skip activation');
+        }
+    } catch (error) {
+        console.error('Skip activation error:', error);
+        showMessage(error.message || 'Failed to skip activation', 'error');
+    }
+}
+
+function openActivationCodePage() {
+    // Open the activation code page in the default browser
+    window.electronAPI.openExternal('https://cluely.ai/activate');
 }
 
 // Authentication functions
 async function checkUserAuthentication() {
     try {
-        const user = await window.electronAPI.getCurrentUser();
-        if (user) {
-            showMainApp(user);
+        // Check if activation is already done first
+        const storedCode = await window.electronAPI.getStoredActivationCode();
+        if (storedCode) {
+            // Already activated, skip login and go directly to configuration
+            showConfigScreen();
         } else {
-            showLoginScreen();
+            // Not activated, let activation-handler.js handle the flow
+            return;
         }
     } catch (error) {
         console.error('Error checking authentication:', error);
-        showLoginScreen();
+        // Let activation-handler.js handle the initial flow
     }
 }
 
@@ -260,20 +506,29 @@ async function handleLogout() {
 }
 
 function showLoginScreen() {
-    elements.loginSection.classList.remove('hidden');
-    elements.configSection.classList.add('hidden');
-    elements.interviewSection.classList.add('hidden');
-    elements.userInfo.classList.add('hidden');
+    if (elements.loginSection) elements.loginSection.classList.remove('hidden');
+    if (elements.configSection) elements.configSection.classList.add('hidden');
+    if (elements.interviewSection) elements.interviewSection.classList.add('hidden');
+    if (elements.userInfo) elements.userInfo.classList.add('hidden');
+}
+
+function showConfigScreen() {
+    // Hide all other sections and show configuration
+    const activationSection = document.getElementById('activationSection');
+    if (activationSection) activationSection.classList.add('hidden');
+    if (elements.loginSection) elements.loginSection.classList.add('hidden');
+    if (elements.configSection) elements.configSection.classList.remove('hidden');
+    if (elements.interviewSection) elements.interviewSection.classList.add('hidden');
 }
 
 function showMainApp(user) {
-    elements.loginSection.classList.add('hidden');
-    elements.configSection.classList.remove('hidden');
-    elements.userInfo.classList.remove('hidden');
+    if (elements.loginSection) elements.loginSection.classList.add('hidden');
+    if (elements.configSection) elements.configSection.classList.remove('hidden');
+    if (elements.userInfo) elements.userInfo.classList.remove('hidden');
     
     // Update user info in title bar
-    elements.userAvatar.src = user.picture || '';
-    elements.userName.textContent = user.name || user.email || 'User';
+    if (elements.userAvatar) elements.userAvatar.src = user.picture || '';
+    if (elements.userName) elements.userName.textContent = user.name || user.email || 'User';
 }
 
 // Configuration management
@@ -741,10 +996,15 @@ async function generateResponse(question) {
 }
 
 async function generateWithOpenAI(question) {
+    const startTime = Date.now();
+    
+    // Use dynamic prompt with real-time experience context
+    const dynamicPrompt = buildDynamicPrompt(question);
+    
     const messages = [
         {
             role: 'system',
-            content: `You are an AI interview assistant. Based on the following resume, provide a concise, professional answer to the interview question. Keep responses under 150 words and focus on relevant experience and skills.\n\nResume:\n${currentConfig.resumeContent}`
+            content: dynamicPrompt
         },
         {
             role: 'user',
@@ -772,23 +1032,29 @@ async function generateWithOpenAI(question) {
     }
     
     const result = await response.json();
-    return result.choices?.[0]?.message?.content || 'No response generated';
+    const answer = result.choices?.[0]?.message?.content || 'No response generated';
+    
+    // Track the interaction with real-time experience data
+    const responseTime = Date.now() - startTime;
+    trackInteraction(question, answer, responseTime, {
+        provider: 'openai',
+        model: currentConfig.openaiModel,
+        tokens: result.usage?.total_tokens || 0
+    });
+    
+    return answer;
 }
 
 async function generateWithGemini(question) {
-    const prompt = `Based on the following resume, provide a concise, professional answer to this interview question. Keep the response under 150 words and focus on relevant experience and skills.
-
-Resume:
-${currentConfig.resumeContent}
-
-Question: ${question}
-
-Answer:`;
+    const startTime = Date.now();
+    
+    // Use dynamic prompt with real-time experience context
+    const dynamicPrompt = buildDynamicPrompt(question);
     
     const requestBody = {
         contents: [{
             parts: [{
-                text: prompt
+                text: dynamicPrompt
             }]
         }],
         generationConfig: {
@@ -812,7 +1078,17 @@ Answer:`;
     }
     
     const result = await response.json();
-    return result.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
+    const answer = result.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
+    
+    // Track the interaction with real-time experience data
+    const responseTime = Date.now() - startTime;
+    trackInteraction(question, answer, responseTime, {
+        provider: 'gemini',
+        model: currentConfig.geminiModel,
+        tokens: 0 // Gemini doesn't provide token usage in response
+    });
+    
+    return answer;
 }
 
 // UI updates
@@ -963,6 +1239,286 @@ function handleKeyDown(event) {
     }
 }
 
+// Experience tracking functions
+function trackInteraction(question, answer, responseTime, metadata = {}) {
+    const interaction = {
+        id: generateInteractionId(),
+        timestamp: Date.now(),
+        question: question,
+        answer: answer,
+        responseTime: responseTime,
+        questionComplexity: analyzeQuestionComplexity(question),
+        answerRelevance: analyzeAnswerRelevance(question, answer),
+        userEngagement: calculateUserEngagement(),
+        metadata: metadata
+    };
+    
+    experienceData.interactions.push(interaction);
+    updateContextHistory(interaction);
+    updateUserProfile(interaction);
+    updateRealTimeMetrics(interaction);
+    
+    // Keep only last 50 interactions for performance
+    if (experienceData.interactions.length > 50) {
+        experienceData.interactions = experienceData.interactions.slice(-50);
+    }
+    
+    return interaction;
+}
+
+function generateInteractionId() {
+    return 'int_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+}
+
+function analyzeQuestionComplexity(question) {
+    const complexityIndicators = {
+        technical: /\b(algorithm|architecture|design pattern|database|api|framework|optimization|scalability)\b/i,
+        behavioral: /\b(tell me about|describe|experience|situation|challenge|conflict|leadership)\b/i,
+        analytical: /\b(how would you|what if|analyze|solve|approach|strategy)\b/i,
+        specific: /\b(specific|particular|exact|precise|detailed)\b/i
+    };
+    
+    let complexity = 0.3; // Base complexity
+    const wordCount = question.split(' ').length;
+    
+    // Word count factor
+    if (wordCount > 20) complexity += 0.3;
+    else if (wordCount > 10) complexity += 0.2;
+    else complexity += 0.1;
+    
+    // Content complexity
+    Object.keys(complexityIndicators).forEach(type => {
+        if (complexityIndicators[type].test(question)) {
+            complexity += 0.2;
+        }
+    });
+    
+    return Math.min(complexity, 1.0);
+}
+
+function analyzeAnswerRelevance(question, answer) {
+    // Simple relevance scoring based on keyword overlap and length appropriateness
+    const questionWords = question.toLowerCase().split(/\W+/).filter(w => w.length > 3);
+    const answerWords = answer.toLowerCase().split(/\W+/).filter(w => w.length > 3);
+    
+    const overlap = questionWords.filter(word => answerWords.includes(word)).length;
+    const keywordRelevance = questionWords.length > 0 ? overlap / questionWords.length : 0;
+    
+    // Length appropriateness (150 words is target)
+    const answerLength = answer.split(' ').length;
+    const lengthScore = answerLength > 50 && answerLength < 200 ? 1.0 : 
+                       answerLength > 20 && answerLength < 250 ? 0.8 : 0.6;
+    
+    return (keywordRelevance * 0.6 + lengthScore * 0.4);
+}
+
+function calculateUserEngagement() {
+    const recentInteractions = experienceData.interactions.slice(-5);
+    if (recentInteractions.length === 0) return 0.5;
+    
+    const avgResponseTime = recentInteractions.reduce((sum, int) => sum + int.responseTime, 0) / recentInteractions.length;
+    const avgComplexity = recentInteractions.reduce((sum, int) => sum + int.questionComplexity, 0) / recentInteractions.length;
+    
+    // Engagement based on response time and question complexity progression
+    let engagement = 0.5;
+    
+    // Faster responses to complex questions indicate higher engagement
+    if (avgResponseTime < 3000 && avgComplexity > 0.6) engagement += 0.3;
+    else if (avgResponseTime < 5000 && avgComplexity > 0.4) engagement += 0.2;
+    else if (avgResponseTime > 10000) engagement -= 0.2;
+    
+    return Math.max(0.1, Math.min(1.0, engagement));
+}
+
+function updateContextHistory(interaction) {
+    const contextEntry = {
+        timestamp: interaction.timestamp,
+        questionType: categorizeQuestion(interaction.question),
+        complexity: interaction.questionComplexity,
+        relevance: interaction.answerRelevance,
+        responseTime: interaction.responseTime
+    };
+    
+    experienceData.contextHistory.push(contextEntry);
+    
+    // Keep only last 20 context entries
+    if (experienceData.contextHistory.length > 20) {
+        experienceData.contextHistory = experienceData.contextHistory.slice(-20);
+    }
+}
+
+function categorizeQuestion(question) {
+    const categories = {
+        technical: /\b(code|programming|algorithm|database|api|framework|technology|system)\b/i,
+        behavioral: /\b(tell me|describe|experience|situation|time when|challenge|conflict)\b/i,
+        analytical: /\b(how would|what if|analyze|solve|approach|design|strategy)\b/i,
+        background: /\b(background|education|previous|career|journey|why)\b/i,
+        situational: /\b(if you were|imagine|scenario|hypothetical|what would you do)\b/i
+    };
+    
+    for (const [category, pattern] of Object.entries(categories)) {
+        if (pattern.test(question)) {
+            return category;
+        }
+    }
+    
+    return 'general';
+}
+
+function updateUserProfile(interaction) {
+    const questionType = categorizeQuestion(interaction.question);
+    
+    // Update response patterns
+    if (!experienceData.userProfile.responsePatterns[questionType]) {
+        experienceData.userProfile.responsePatterns[questionType] = {
+            count: 0,
+            avgRelevance: 0,
+            avgResponseTime: 0,
+            avgComplexity: 0
+        };
+    }
+    
+    const pattern = experienceData.userProfile.responsePatterns[questionType];
+    pattern.count++;
+    pattern.avgRelevance = (pattern.avgRelevance * (pattern.count - 1) + interaction.answerRelevance) / pattern.count;
+    pattern.avgResponseTime = (pattern.avgResponseTime * (pattern.count - 1) + interaction.responseTime) / pattern.count;
+    pattern.avgComplexity = (pattern.avgComplexity * (pattern.count - 1) + interaction.questionComplexity) / pattern.count;
+    
+    // Update preferred topics
+    if (interaction.answerRelevance > 0.7) {
+        if (!experienceData.userProfile.preferredTopics.includes(questionType)) {
+            experienceData.userProfile.preferredTopics.push(questionType);
+        }
+    }
+    
+    // Update difficulty level
+    const recentComplexity = experienceData.interactions.slice(-10).reduce((sum, int) => sum + int.questionComplexity, 0) / Math.min(10, experienceData.interactions.length);
+    if (recentComplexity > 0.7) {
+        experienceData.userProfile.difficultyLevel = 'hard';
+    } else if (recentComplexity > 0.4) {
+        experienceData.userProfile.difficultyLevel = 'medium';
+    } else {
+        experienceData.userProfile.difficultyLevel = 'easy';
+    }
+    
+    // Update engagement score
+    experienceData.userProfile.engagementScore = calculateUserEngagement();
+}
+
+function updateRealTimeMetrics(interaction) {
+    const recentInteractions = experienceData.interactions.slice(-10);
+    
+    // Update average response time
+    experienceData.realTimeMetrics.averageResponseTime = 
+        recentInteractions.reduce((sum, int) => sum + int.responseTime, 0) / recentInteractions.length;
+    
+    // Update question complexity
+    experienceData.realTimeMetrics.questionComplexity = 
+        recentInteractions.reduce((sum, int) => sum + int.questionComplexity, 0) / recentInteractions.length;
+    
+    // Update conversation flow
+    const recentRelevance = recentInteractions.slice(-3).reduce((sum, int) => sum + int.answerRelevance, 0) / Math.min(3, recentInteractions.length);
+    if (recentRelevance > 0.8) {
+        experienceData.realTimeMetrics.conversationFlow = 'excellent';
+    } else if (recentRelevance > 0.6) {
+        experienceData.realTimeMetrics.conversationFlow = 'good';
+    } else if (recentRelevance > 0.4) {
+        experienceData.realTimeMetrics.conversationFlow = 'fair';
+    } else {
+        experienceData.realTimeMetrics.conversationFlow = 'poor';
+    }
+    
+    // Check if adaptation is needed
+    experienceData.realTimeMetrics.adaptationNeeded = 
+        recentRelevance < 0.5 || experienceData.realTimeMetrics.averageResponseTime > 8000;
+}
+
+function buildDynamicPrompt(question) {
+    const basePrompt = `You are an AI interview assistant. Based on the following resume and real-time conversation context, provide a concise, professional answer to the interview question.`;
+    
+    // Add experience-based context
+    const contextPrompt = buildExperienceContext();
+    
+    // Add adaptive instructions
+    const adaptivePrompt = buildAdaptiveInstructions();
+    
+    // Combine all parts
+    return `${basePrompt}\n\n${contextPrompt}\n\n${adaptivePrompt}\n\nResume:\n${currentConfig.resumeContent}\n\nQuestion: ${question}\n\nAnswer:`;
+}
+
+function buildExperienceContext() {
+    const recentInteractions = experienceData.interactions.slice(-5);
+    const userProfile = experienceData.userProfile;
+    const metrics = experienceData.realTimeMetrics;
+    
+    let context = "CONVERSATION CONTEXT:\n";
+    
+    // Add interaction history
+    if (recentInteractions.length > 0) {
+        context += `- Recent interaction patterns: ${recentInteractions.length} questions covered\n`;
+        context += `- Question types discussed: ${[...new Set(recentInteractions.map(int => categorizeQuestion(int.question)))].join(', ')}\n`;
+        context += `- Average response relevance: ${(recentInteractions.reduce((sum, int) => sum + int.answerRelevance, 0) / recentInteractions.length * 100).toFixed(0)}%\n`;
+    }
+    
+    // Add user profile insights
+    context += `- User engagement level: ${userProfile.engagementScore > 0.7 ? 'High' : userProfile.engagementScore > 0.4 ? 'Medium' : 'Low'}\n`;
+    context += `- Preferred difficulty: ${userProfile.difficultyLevel}\n`;
+    
+    if (userProfile.preferredTopics.length > 0) {
+        context += `- Strong areas: ${userProfile.preferredTopics.join(', ')}\n`;
+    }
+    
+    // Add real-time metrics
+    context += `- Conversation flow: ${metrics.conversationFlow}\n`;
+    context += `- Current question complexity: ${(metrics.questionComplexity * 100).toFixed(0)}%\n`;
+    
+    return context;
+}
+
+function buildAdaptiveInstructions() {
+    const metrics = experienceData.realTimeMetrics;
+    const userProfile = experienceData.userProfile;
+    
+    let instructions = "ADAPTIVE RESPONSE GUIDELINES:\n";
+    
+    // Adapt based on conversation flow
+    if (metrics.conversationFlow === 'poor') {
+        instructions += "- Focus on clearer, more direct answers with specific examples\n";
+        instructions += "- Use simpler language and shorter sentences\n";
+    } else if (metrics.conversationFlow === 'excellent') {
+        instructions += "- Provide more detailed insights and advanced concepts\n";
+        instructions += "- Include industry best practices and forward-thinking perspectives\n";
+    }
+    
+    // Adapt based on engagement
+    if (userProfile.engagementScore < 0.4) {
+        instructions += "- Make responses more engaging with concrete examples\n";
+        instructions += "- Ask follow-up questions to encourage interaction\n";
+    } else if (userProfile.engagementScore > 0.7) {
+        instructions += "- Provide comprehensive answers with multiple perspectives\n";
+        instructions += "- Include advanced technical details where appropriate\n";
+    }
+    
+    // Adapt based on difficulty level
+    if (userProfile.difficultyLevel === 'hard') {
+        instructions += "- Include advanced concepts and technical depth\n";
+        instructions += "- Reference industry standards and best practices\n";
+    } else if (userProfile.difficultyLevel === 'easy') {
+        instructions += "- Keep explanations simple and accessible\n";
+        instructions += "- Focus on fundamental concepts and basic examples\n";
+    }
+    
+    // Adaptation needed flag
+    if (metrics.adaptationNeeded) {
+        instructions += "- IMPORTANT: Previous responses may not have been optimal. Adjust approach significantly.\n";
+        instructions += "- Focus on relevance and clarity over complexity\n";
+    }
+    
+    instructions += "\nKeep responses under 150 words and focus on relevant experience and skills.";
+    
+    return instructions;
+}
+
 // Utility functions
 function blobToBase64(blob) {
     return new Promise((resolve, reject) => {
@@ -986,11 +1542,13 @@ function base64ToBlob(base64, mimeType) {
 }
 
 // Listen for logout events from main process
-window.electronAPI.onUserLoggedOut(() => {
-    hideUserInfo();
-    showLoginSection();
-    showMessage('Successfully signed out', 'success');
-});
+if (window.electronAPI && window.electronAPI.onUserLoggedOut) {
+    window.electronAPI.onUserLoggedOut(() => {
+        hideUserInfo();
+        showLoginSection();
+        showMessage('Successfully signed out', 'success');
+    });
+}
 
 // Helper functions for UI state management
 function hideUserInfo() {

@@ -989,11 +989,57 @@
         </div>
 
         <div class="main-content">
-            <!-- Login Section -->
-            <div class="login-section" id="loginSection">
+            <!-- Activation Section -->
+            <div class="login-section" id="activationSection">
                 <div class="login-container">
                     <div class="login-title">🎯 For Your Interview</div>
-                    <div class="login-subtitle">Sign in with Google to continue</div>
+                    <div class="login-subtitle">Enter your activation code to continue</div>
+                    
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <input 
+                            type="text" 
+                            class="form-input" 
+                            id="activationCodeInput" 
+                            placeholder="LLM-XXXX-XXXX-XXXX-XXXX"
+                            style="text-align: center; font-family: 'Courier New', monospace; font-size: 14px; letter-spacing: 1px;"
+                            maxlength="24"
+                        >
+                        <small class="form-help" style="text-align: center; display: block; margin-top: 8px;">
+                            Format: LLM-XXXX-XXXX-XXXX-XXXX (automatically formatted)
+                        </small>
+                    </div>
+
+                    <button class="google-login-btn" id="activateBtn" style="background: linear-gradient(135deg, #4096ff, #1677ff); color: white;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                        </svg>
+                        Activate Account
+                    </button>
+
+                    <button class="btn btn-secondary" id="skipActivationBtn" style="width: 100%; margin-top: 12px; padding: 12px;">
+                        Skip for Now (Trial Mode)
+                    </button>
+
+                    <div class="setup-instructions">
+                        <h4>✨ What you'll get:</h4>
+                        <ul style="font-size: 11px; color: rgba(255, 255, 255, 0.8); line-height: 1.4; margin: 0; padding-left: 16px;">
+                            <li>🤖 AI-powered interview assistance</li>
+                            <li>🎤 Real-time voice transcription</li>
+                            <li>📝 Resume-based smart responses</li>
+                            <li>📊 Usage tracking and analytics</li>
+                        </ul>
+                        <p style="font-size: 10px; color: rgba(255, 255, 255, 0.6); margin-top: 12px; text-align: center;">
+                            Don't have an activation code? <a href="#" id="getCodeLink" style="color: #4096ff;">Get one here</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Login Section -->
+            <div class="login-section hidden" id="loginSection">
+                <div class="login-container">
+                    <div class="login-title">🎯 For Your Interview</div>
+                    <div class="login-subtitle">Sign in to continue</div>
                     
                     <button class="google-login-btn" id="googleLoginBtn">
                         <svg class="google-icon" viewBox="0 0 24 24">
@@ -1006,10 +1052,16 @@
                     </button>
 
                     <div class="setup-instructions">
-                        <h4>ℹ️ How it works:</h4>
-                        <p style="font-size: 11px; color: rgba(255, 255, 255, 0.8); line-height: 1.4; margin: 0;">
-                            Click the button above to sign in with your Google account in your browser.<br>
-                            After signing in, return to this app to continue with your interview preparation.
+                        <h4>🔧 Setup Instructions:</h4>
+                        <ol>
+                            <li>Get your Google OAuth credentials from <code>console.developers.google.com</code></li>
+                            <li>Create a new project or select existing one</li>
+                            <li>Enable Google+ API</li>
+                            <li>Create OAuth 2.0 credentials (Desktop application)</li>
+                            <li>Update the Client ID in <code>main.js</code></li>
+                        </ol>
+                        <p style="font-size: 10px; color: rgba(255, 255, 255, 0.6); margin-top: 8px;">
+                            Or click "Skip Authentication" to use without Google login
                         </p>
                     </div>
                 </div>
@@ -1147,6 +1199,7 @@
         </div>
     </div>
 
+    <script src="activation-handler.js"></script>
     <script src="renderer.js"></script>
 </body>
 </html>

@@ -7,8 +7,19 @@ const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
 
 let mainWindow;
+let activationWindow;
 let isOverlayMode = false;
 let currentUser = null;
+let activationData = {
+  isActivated: false,
+  activationCode: null,
+  isTrialMode: false,
+  usageStats: {
+    totalRequests: 0,
+    creditsUsed: 0,
+    lastUsed: null
+  }
+};
 
 // Enable live reload for development
 if (process.env.NODE_ENV === 'development') {
@@ -81,19 +92,6 @@ function createWindow() {
   }
 }
 
-// App event handlers
-app.whenReady().then(() => {
-  createWindow();
-  
-  // Register global shortcuts
-  registerGlobalShortcuts();
-  
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
-  });
-});
 
 app.on('window-all-closed', () => {
   // Unregister all shortcuts
@@ -592,6 +590,574 @@ ipcMain.handle('get-system-info', async () => {
     electronVersion: process.versions.electron,
     nodeVersion: process.versions.node
   };
+});
+
+// Activation System Functions
+function createActivationWindow() {
+  if (activationWindow) {
+    activationWindow.focus();
+    return;
+  }
+
+  // Get primary display dimensions for centering
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const { width, height } = primaryDisplay.workAreaSize;
+
+  activationWindow = new BrowserWindow({
+    width: 500,
+    height: 600,
+    x: Math.floor((width - 500) / 2),
+    y: Math.floor((height - 600) / 2),
+    resizable: false,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js'),
+      webSecurity: true
+    },
+    show: false
+  });
+
+  activationWindow.loadFile('activation.html');
+
+  activationWindow.once('ready-to-show', () => {
+    activationWindow.show();
+  });
+
+  activationWindow.on('closed', () => {
+    activationWindow = null;
+    // If user closes activation window without activating, quit the app
+    if (!activationData.isActivated && !activationData.isTrialMode) {
+      app.quit();
+    }
+  });
+}
+
+async function checkActivationOnStartup() {
+  try {
+    // Load stored activation data
+    const storedData = await loadActivationData();
+    if (storedData) {
+      activationData = { ...activationData, ...storedData };
+    }
+
+    // If not activated and not in trial mode, show activation window
+    if (!activationData.isActivated && !activationData.isTrialMode) {
+      setTimeout(() => {
+        createActivationWindow();
+      }, 2000); // Show after main window is ready
+    }
+  } catch (error) {
+    console.error('Error checking activation:', error);
+  }
+}
+
+async function loadActivationData() {
+  try {
+    const userDataPath = app.getPath('userData');
+    const activationFilePath = path.join(userDataPath, 'activation.json');
+    
+    if (fs.existsSync(activationFilePath)) {
+      const data = fs.readFileSync(activationFilePath, 'utf8');
+      return JSON.parse(data);
+    }
+  } catch (error) {
+    console.error('Error loading activation data:', error);
+  }
+  return null;
+}
+
+async function saveActivationData() {
+  try {
+    const userDataPath = app.getPath('userData');
+    const activationFilePath = path.join(userDataPath, 'activation.json');
+    
+    fs.writeFileSync(activationFilePath, JSON.stringify(activationData, null, 2));
+  } catch (error) {
+    console.error('Error saving activation data:', error);
+  }
+}
+
+// Activation IPC Handlers
+ipcMain.handle('validate-activation-code', async (event, code) => {
+  try {
+    // Test activation codes for different plans
+    const testCodes = {
+      // Free Plan Test Codes
+      'LLM-FREE-TEST-DEMO-0001': { plan: 'free', credits: 1000, requests: 50 },
+      'LLM-FREE-TRIAL-DEMO-0002': { plan: 'free', credits: 1000, requests: 50 },
+      'LLM-FREE-BASIC-DEMO-0003': { plan: 'free', credits: 1000, requests: 50 },
+      
+      // Basic Plan Test Codes
+      'LLM-BASIC-TEST-DEMO-0001': { plan: 'basic', credits: 10000, requests: 500 },
+      'LLM-BASIC-PAID-DEMO-0002': { plan: 'basic', credits: 10000, requests: 500 },
+      'LLM-BASIC-USER-DEMO-0003': { plan: 'basic', credits: 10000, requests: 500 },
+      
+      // Pro Plan Test Codes
+      'LLM-PRO-TEST-DEMO-0001': { plan: 'pro', credits: 50000, requests: 2000 },
+      'LLM-PRO-PAID-DEMO-0002': { plan: 'pro', credits: 50000, requests: 2000 },
+      'LLM-PRO-USER-DEMO-0003': { plan: 'pro', credits: 50000, requests: 2000 },
+      
+      // Enterprise Plan Test Codes
+      'LLM-ENT-TEST-DEMO-0001': { plan: 'enterprise', credits: 200000, requests: -1 },
+      'LLM-ENT-CORP-DEMO-0002': { plan: 'enterprise', credits: 200000, requests: -1 },
+      'LLM-ENT-BUSI-DEMO-0003': { plan: 'enterprise', credits: 200000, requests: -1 },
+      
+      // Special Valid Test Codes
+      'LLM-DEMO-CODE-TEST-1234': { plan: 'basic', credits: 10000, requests: 500 },
+      'LLM-TEST-VALID-CODE-5678': { plan: 'pro', credits: 50000, requests: 2000 },
+      'LLM-WORK-FINE-TEST-9999': { plan: 'enterprise', credits: 200000, requests: -1 }
+    };
+    
+    // Invalid test codes for error testing
+    const invalidCodes = [
+      'INVALID-CODE-FORMAT-123',
+      'LLM-TOO-SHORT-12',
+      'LLM-WRONG-FORMAT-TOOLONG-EXTRA',
+      'ABC-DIFF-PREF-TEST-1234'
+    ];
+    
+    // Expired test codes
+    const expiredCodes = [
+      'LLM-EXPR-OLD1-TEST-0001',
+      'LLM-EXPR-OLD2-TEST-0002',
+      'LLM-EXPR-PAST-TEST-0003'
+    ];
+    
+    // Already used test codes
+    const usedCodes = [
+      'LLM-USED-ALRD-TEST-0001',
+      'LLM-USED-PREV-TEST-0002',
+      'LLM-USED-DONE-TEST-0003'
+    ];
+    
+    // Check for invalid codes
+    if (invalidCodes.includes(code)) {
+      return {
+        success: false,
+        error: 'Invalid activation code format. Please use format: LLM-XXXX-XXXX-XXXX-XXXX'
+      };
+    }
+    
+    // Check for expired codes
+    if (expiredCodes.includes(code)) {
+      return {
+        success: false,
+        error: 'This activation code has expired. Please contact support for a new code.'
+      };
+    }
+    
+    // Check for already used codes
+    if (usedCodes.includes(code)) {
+      return {
+        success: false,
+        error: 'This activation code has already been used. Please contact support if you need assistance.'
+      };
+    }
+    
+    // Check for valid test codes
+    if (testCodes[code]) {
+      const planInfo = testCodes[code];
+      
+      activationData.isActivated = true;
+      activationData.activationCode = code;
+      activationData.isTrialMode = false;
+      
+      await saveActivationData();
+      
+      return {
+        success: true,
+        user: {
+          activationCode: code,
+          plan: planInfo.plan,
+          creditsLimit: planInfo.credits,
+          creditsUsed: 0,
+          requestsLimit: planInfo.requests
+        }
+      };
+    }
+    
+    // Check basic format for any other LLM codes (fallback)
+    if (code.startsWith('LLM-') && code.length === 24) {
+      // Generic validation for properly formatted codes not in test list
+      activationData.isActivated = true;
+      activationData.activationCode = code;
+      activationData.isTrialMode = false;
+      
+      await saveActivationData();
+      
+      return {
+        success: true,
+        user: {
+          activationCode: code,
+          plan: 'basic',
+          creditsLimit: 10000,
+          creditsUsed: 0,
+          requestsLimit: 500
+        }
+      };
+    } else {
+      return {
+        success: false,
+        error: 'Invalid activation code format. Please use format: LLM-XXXX-XXXX-XXXX-XXXX'
+      };
+    }
+  } catch (error) {
+    console.error('Activation validation error:', error);
+    return {
+      success: false,
+      error: 'Validation failed. Please try again.'
+    };
+  }
+});
+
+ipcMain.handle('store-activation-code', async (event, code) => {
+  try {
+    activationData.activationCode = code;
+    activationData.isActivated = true;
+    await saveActivationData();
+    return { success: true };
+  } catch (error) {
+    console.error('Error storing activation code:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('get-stored-activation-code', async () => {
+  try {
+    const data = await loadActivationData();
+    return data?.activationCode || null;
+  } catch (error) {
+    console.error('Error getting stored activation code:', error);
+    return null;
+  }
+});
+
+ipcMain.handle('clear-stored-activation-code', async () => {
+  try {
+    activationData.activationCode = null;
+    activationData.isActivated = false;
+    await saveActivationData();
+    return { success: true };
+  } catch (error) {
+    console.error('Error clearing activation code:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('close-activation-window', async () => {
+  if (activationWindow) {
+    activationWindow.close();
+    activationWindow = null;
+  }
+});
+
+ipcMain.handle('open-main-window', async () => {
+  // Close activation window if it exists
+  if (activationWindow) {
+    activationWindow.close();
+    activationWindow = null;
+  }
+  
+  // Create and show main window
+  createWindow();
+  registerGlobalShortcuts();
+  
+  return { success: true };
+});
+
+ipcMain.handle('show-skip-confirmation', async () => {
+  const result = await dialog.showMessageBox(activationWindow || mainWindow, {
+    type: 'question',
+    title: 'Skip Activation',
+    message: 'Continue without activation?',
+    detail: 'You can use the app in trial mode with limited features. You can activate later from the settings.',
+    buttons: ['Continue in Trial Mode', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1
+  });
+  
+  return { confirmed: result.response === 0 };
+});
+
+ipcMain.handle('set-trial-mode', async () => {
+  try {
+    activationData.isTrialMode = true;
+    activationData.isActivated = false;
+    await saveActivationData();
+    return { success: true };
+  } catch (error) {
+    console.error('Error setting trial mode:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('open-external-url', async (event, url) => {
+  try {
+    await shell.openExternal(url);
+    return { success: true };
+  } catch (error) {
+    console.error('Error opening external URL:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+// Usage Tracking IPC Handlers
+ipcMain.handle('track-usage', async (event, usageData) => {
+  try {
+    activationData.usageStats.totalRequests += 1;
+    activationData.usageStats.creditsUsed += usageData.credits || 1;
+    activationData.usageStats.lastUsed = new Date().toISOString();
+    
+    await saveActivationData();
+    
+    // Check if usage limits are exceeded
+    const limits = await checkUsageLimits();
+    if (limits.exceeded) {
+      mainWindow.webContents.send('usage-limit-reached', limits);
+    }
+    
+    return { success: true, stats: activationData.usageStats };
+  } catch (error) {
+    console.error('Error tracking usage:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('get-usage-stats', async () => {
+  return activationData.usageStats;
+});
+
+ipcMain.handle('check-usage-limits', async () => {
+  // Define limits based on activation status
+  let limits = {
+    maxRequests: activationData.isTrialMode ? 50 : (activationData.isActivated ? 10000 : 10),
+    maxCredits: activationData.isTrialMode ? 1000 : (activationData.isActivated ? 50000 : 100)
+  };
+  
+  const exceeded = activationData.usageStats.totalRequests >= limits.maxRequests ||
+                   activationData.usageStats.creditsUsed >= limits.maxCredits;
+  
+  return {
+    exceeded,
+    limits,
+    current: activationData.usageStats,
+    remaining: {
+      requests: Math.max(0, limits.maxRequests - activationData.usageStats.totalRequests),
+      credits: Math.max(0, limits.maxCredits - activationData.usageStats.creditsUsed)
+    }
+  };
+});
+
+// Main window activation handlers (for integrated activation in main app)
+ipcMain.handle('check-activation', async () => {
+  try {
+    // Load stored activation data if not already loaded
+    if (!activationData.isActivated && !activationData.isTrialMode) {
+      const storedData = await loadActivationData();
+      if (storedData) {
+        activationData = { ...activationData, ...storedData };
+      }
+    }
+    
+    return activationData.isActivated || activationData.isTrialMode;
+  } catch (error) {
+    console.error('Error checking activation:', error);
+    return false;
+  }
+});
+
+ipcMain.handle('activate-with-code', async (event, code) => {
+  try {
+    // Test activation codes for different plans (same logic as validate-activation-code)
+    const testCodes = {
+      // Free Plan Test Codes
+      'LLM-FREE-TEST-DEMO-0001': { plan: 'free', credits: 1000, requests: 50 },
+      'LLM-FREE-TRIAL-DEMO-0002': { plan: 'free', credits: 1000, requests: 50 },
+      'LLM-FREE-BASIC-DEMO-0003': { plan: 'free', credits: 1000, requests: 50 },
+      
+      // Basic Plan Test Codes
+      'LLM-BASIC-TEST-DEMO-0001': { plan: 'basic', credits: 10000, requests: 500 },
+      'LLM-BASIC-PAID-DEMO-0002': { plan: 'basic', credits: 10000, requests: 500 },
+      'LLM-BASIC-USER-DEMO-0003': { plan: 'basic', credits: 10000, requests: 500 },
+      
+      // Pro Plan Test Codes
+      'LLM-PRO-TEST-DEMO-0001': { plan: 'pro', credits: 50000, requests: 2000 },
+      'LLM-PRO-PAID-DEMO-0002': { plan: 'pro', credits: 50000, requests: 2000 },
+      'LLM-PRO-USER-DEMO-0003': { plan: 'pro', credits: 50000, requests: 2000 },
+      
+      // Enterprise Plan Test Codes
+      'LLM-ENT-TEST-DEMO-0001': { plan: 'enterprise', credits: 200000, requests: -1 },
+      'LLM-ENT-CORP-DEMO-0002': { plan: 'enterprise', credits: 200000, requests: -1 },
+      'LLM-ENT-BUSI-DEMO-0003': { plan: 'enterprise', credits: 200000, requests: -1 },
+      
+      // Special Valid Test Codes
+      'LLM-DEMO-CODE-TEST-1234': { plan: 'basic', credits: 10000, requests: 500 },
+      'LLM-TEST-VALID-CODE-5678': { plan: 'pro', credits: 50000, requests: 2000 },
+      'LLM-WORK-FINE-TEST-9999': { plan: 'enterprise', credits: 200000, requests: -1 }
+    };
+    
+    // Invalid test codes for error testing
+    const invalidCodes = [
+      'INVALID-CODE-FORMAT-123',
+      'LLM-TOO-SHORT-12',
+      'LLM-WRONG-FORMAT-TOOLONG-EXTRA',
+      'ABC-DIFF-PREF-TEST-1234'
+    ];
+    
+    // Expired test codes
+    const expiredCodes = [
+      'LLM-EXPR-OLD1-TEST-0001',
+      'LLM-EXPR-OLD2-TEST-0002',
+      'LLM-EXPR-PAST-TEST-0003'
+    ];
+    
+    // Already used test codes
+    const usedCodes = [
+      'LLM-USED-ALRD-TEST-0001',
+      'LLM-USED-PREV-TEST-0002',
+      'LLM-USED-DONE-TEST-0003'
+    ];
+    
+    // Check for invalid codes
+    if (invalidCodes.includes(code)) {
+      return {
+        success: false,
+        error: 'Invalid activation code format. Please use format: LLM-XXXX-XXXX-XXXX-XXXX'
+      };
+    }
+    
+    // Check for expired codes
+    if (expiredCodes.includes(code)) {
+      return {
+        success: false,
+        error: 'This activation code has expired. Please contact support for a new code.'
+      };
+    }
+    
+    // Check for already used codes
+    if (usedCodes.includes(code)) {
+      return {
+        success: false,
+        error: 'This activation code has already been used. Please contact support if you need assistance.'
+      };
+    }
+    
+    // Check for valid test codes
+    if (testCodes[code]) {
+      const planInfo = testCodes[code];
+      
+      activationData.isActivated = true;
+      activationData.activationCode = code;
+      activationData.isTrialMode = false;
+      
+      await saveActivationData();
+      
+      return {
+        success: true,
+        user: {
+          activationCode: code,
+          plan: planInfo.plan,
+          creditsLimit: planInfo.credits,
+          creditsUsed: 0,
+          requestsLimit: planInfo.requests
+        }
+      };
+    }
+    
+    // Check basic format for any other LLM codes (fallback)
+    if (code.startsWith('LLM-') && code.length === 24) {
+      // Generic validation for properly formatted codes not in test list
+      activationData.isActivated = true;
+      activationData.activationCode = code;
+      activationData.isTrialMode = false;
+      
+      await saveActivationData();
+      
+      return {
+        success: true,
+        user: {
+          activationCode: code,
+          plan: 'basic',
+          creditsLimit: 10000,
+          creditsUsed: 0,
+          requestsLimit: 500
+        }
+      };
+    } else {
+      return {
+        success: false,
+        error: 'Invalid activation code format. Please use format: LLM-XXXX-XXXX-XXXX-XXXX'
+      };
+    }
+  } catch (error) {
+    console.error('Activation error:', error);
+    return {
+      success: false,
+      error: 'Activation failed. Please try again.'
+    };
+  }
+});
+
+ipcMain.handle('skip-activation', async () => {
+  try {
+    // Show confirmation dialog
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      title: 'Skip Activation',
+      message: 'Continue without activation?',
+      detail: 'You can use the app in trial mode with limited features. You can activate later from the settings.',
+      buttons: ['Continue in Trial Mode', 'Cancel'],
+      defaultId: 0,
+      cancelId: 1
+    });
+    
+    if (result.response === 0) {
+      // User confirmed to skip
+      activationData.isTrialMode = true;
+      activationData.isActivated = false;
+      await saveActivationData();
+      
+      return { success: true };
+    } else {
+      return { success: false, error: 'Skip cancelled' };
+    }
+  } catch (error) {
+    console.error('Skip activation error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('open-external', async (event, url) => {
+  try {
+    await shell.openExternal(url);
+    return { success: true };
+  } catch (error) {
+    console.error('Error opening external URL:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+// Update app ready handler to always show main window
+app.whenReady().then(async () => {
+  // Load activation data
+  const storedData = await loadActivationData();
+  if (storedData) {
+    activationData = { ...activationData, ...storedData };
+  }
+
+  // Always create the main window - let the renderer handle activation flow
+  createWindow();
+  registerGlobalShortcuts();
+  
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
 });
 
 // Error handling
